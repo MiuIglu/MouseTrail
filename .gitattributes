@@ -5,3 +5,4 @@
 *.py text eol=lf
 linux/settings.txt text eol=lf
 linux/themes.txt text eol=lf
+linux/mouse_settings.txt text eol=lf

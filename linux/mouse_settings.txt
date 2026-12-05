@@ -1,0 +1,35 @@
+# ===== MouseTrail mouse settings =====
+# Change a value and save - the program applies it immediately.
+# Lines starting with # are just comments.
+
+# Size of the mouse cursor in pixels (32 = normal, e.g. 16 to 128)
+CursorSize = 32
+
+# Color of the mouse cursor:
+#   - Default = normal cursor
+#   - one color: a name like Blue or a code like #FF8800
+#   - a theme from themes.txt: Rainbow, Dark, Ocean, Forest, Fire, Purple
+#     = the cursor keeps changing its color
+CursorColor = Default
+
+# How fast the cursor changes its colors with a theme (0.2 = slow, 1 = normal, 3 = fast)
+CursorColorSpeed = 1
+
+# Color of the outline around the mouse cursor: one color or a theme from themes.txt
+# (e.g. CursorOutline = Rainbow = the outline keeps changing its color)
+CursorOutline = Black
+
+# Your own cursor picture: put a picture (png, jpg, gif, bmp, svg) next to mouse_trail.py
+# and write its name here, e.g.  CursorImage = cat.png   (empty = arrow).
+# Pictures with a transparent background (PNG) look best.
+CursorImage =
+
+# Where the click happens on your picture: TopLeft or Center
+CursorClickPoint = TopLeft
+
+# Mouse speed: 1 = very slow, 10 = normal, 20 = very fast. Default = don't change.
+# (needs the tool xinput)
+MouseSpeed = Default
+
+# Change the cursor only on the desktop (yes) or everywhere (no)
+CursorOnlyOnDesktop = yes

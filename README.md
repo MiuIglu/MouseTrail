@@ -1,6 +1,6 @@
 # MouseTrail 🖱️🌈
 
-A small program that leaves a colorful, glowing **trail behind your mouse cursor** — but only while you are on the **desktop**. As soon as you click into another program, the trail disappears so it never gets in your way.
+A small program that leaves a colorful, glowing **trail behind your mouse cursor** — by default only while you are on the **desktop**: as soon as you click into another program, the trail disappears so it never gets in your way. With `OnlyOnDesktop = no` it is shown everywhere.
 
 Available for **Windows** and **Linux**.
 
@@ -10,14 +10,14 @@ Available for **Windows** and **Linux**.
 - 🎨 Choose the colors and their order, the width, length and speed of the trail
 - ✨ Optional glow effect
 - ✏️ Draw lines that stay: hold the left mouse button and move — double-click to erase them
-- 🖱️ Optional colored mouse cursor (Windows only)
+- 🖱️ Mouse settings: cursor size, color (also color-changing like a rainbow), outline, your own picture as cursor, mouse speed
 - 🖥️ Works with multiple monitors
 - 👆 Click-through: the trail never blocks your clicks
 - ⚡ Settings are applied instantly when you save the settings file
 
 ## ⬛ Play around on a black screen
 
-Want to just draw and play with the trail? **BlackScreen** is already included — in the [`BlackScreen`](BlackScreen) folder of this project and in the release ZIPs. Start **BlackScreen + MouseTrail** (`BlackScreenPlusMouseTrail.exe` on Windows, `black_screen_plus_mouse_trail.py` on Linux): all your monitors turn black, the mouse stays visible — and MouseTrail draws its trail on it. The colors look best on black! ✨ Press **Esc** to leave the black screen.
+Want to just draw and play with the trail? **BlackScreen** is already included — in the [`BlackScreen`](BlackScreen) folder of this project and in the release ZIPs. Start **BlackScreen + MouseTrail** (`BlackScreen+MouseTrail.exe` on Windows, `black_screen+mouse_trail.py` on Linux): all your monitors turn black, the mouse stays visible — and MouseTrail draws its trail on it. The colors look best on black! ✨ Press **Esc** to leave the black screen.
 
 BlackScreen is also available on its own: [**github.com/MiuIglu/BlackScreen**](https://github.com/MiuIglu/BlackScreen).
 
@@ -66,9 +66,9 @@ To redraw the icon: `powershell -ExecutionPolicy Bypass -File .\CreateIcon.ps1`
 
 | Linux | Command |
 |---|---|
-| Ubuntu, Debian, Linux Mint | `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-utils` |
-| Fedora | `sudo dnf install python3-gobject gtk3 xprop` |
-| Arch, Manjaro | `sudo pacman -S python-gobject gtk3 xorg-xprop` |
+| Ubuntu, Debian, Linux Mint | `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 x11-utils xinput` |
+| Fedora | `sudo dnf install python3-gobject gtk3 xprop xinput` |
+| Arch, Manjaro | `sudo pacman -S python-gobject gtk3 xorg-xprop xorg-xinput` |
 
 3. **Optional – icon on the desktop and in the app menu:** in the terminal, go to the folder and run
 
@@ -98,7 +98,7 @@ To change the settings, open `settings.txt` in that folder with any text editor 
 
 - Works best on **X11**. On **Wayland**, the program runs through XWayland; depending on your desktop, the trail may only follow the mouse partly or not at all — then choose an "X11" / "Xorg" session on the login screen.
 - Your desktop needs a **compositor** (normal on GNOME, KDE, Cinnamon, Xfce with compositing turned on).
-- The colored mouse cursor is not available on Linux.
+- The mouse settings (own cursor color, size, picture) work on **X11**.
 
 ---
 
@@ -117,9 +117,24 @@ On the first start, the program creates a settings file next to the program — 
 | `SampleInterval` | How often the mouse position is read, in milliseconds — smaller = rounder curves when you move fast | `SampleInterval = 2` |
 | `Glow` | Glow effect around the trail (`yes` / `no`) | `Glow = yes` |
 | `HoldToDraw` | Drawing mode: hold the left mouse button and move — the line stays; double-click removes all lines (`yes` / `no`) | `HoldToDraw = yes` |
-| `CursorColor` | *(Windows)* Color of the mouse cursor on the desktop (`Default` = normal cursor) | `CursorColor = Pink` |
-| `CursorOutline` | *(Windows)* Color of the outline around the cursor | `CursorOutline = Black` |
-| `OnlyOnDesktop` | *(Linux)* Show the trail only on the desktop (`yes`) or everywhere (`no`) | `OnlyOnDesktop = yes` |
+| `OnlyOnDesktop` | Show the trail only on the desktop (`yes`) or everywhere, also over other programs (`no`) | `OnlyOnDesktop = no` |
+
+### 🖱️ Mouse settings
+
+Everything about the mouse cursor itself lives in its own file — `MouseSettings.txt` on Windows (tray menu → **Open mouse settings**), `mouse_settings.txt` on Linux:
+
+| Setting | Meaning | Example |
+|---|---|---|
+| `CursorSize` | Size of the mouse cursor in pixels (32 = normal) | `CursorSize = 64` |
+| `CursorColor` | Color of the cursor: `Default` (normal cursor), one color — or a **theme** (`Rainbow`, `Ocean`, `Fire`, …): then the cursor keeps changing its color | `CursorColor = Rainbow` |
+| `CursorColorSpeed` | How fast the cursor changes its colors with a theme | `CursorColorSpeed = 1` |
+| `CursorOutline` | Color of the outline around the cursor — one color or a **theme** (then the outline keeps changing its color) | `CursorOutline = Fire` |
+| `CursorImage` | Your own picture as cursor — put it next to the program and write its name (empty = arrow) | `CursorImage = cat.png` |
+| `CursorClickPoint` | Where you click on your picture: `TopLeft` or `Center` | `CursorClickPoint = Center` |
+| `MouseSpeed` | Mouse speed from 1 (slow) to 20 (fast), 10 = normal, `Default` = don't change. Back to normal when MouseTrail closes | `MouseSpeed = 14` |
+| `CursorOnlyOnDesktop` | Change the cursor only on the desktop (`yes`) or everywhere (`no`) | `CursorOnlyOnDesktop = no` |
+
+> On Linux, MouseTrail hides the real cursor and draws its own one — this works on **X11**. `MouseSpeed` needs the tool `xinput`.
 
 **Colors** can be written as a name — Red, Orange, Yellow, Green, LightGreen, DarkGreen, Turquoise, LightBlue, Blue, DarkBlue, Purple, Pink, Rose, Magenta, Brown, Gold, Silver, Gray, White, Black — or as a color code like `#FF8800`.
 
@@ -159,7 +174,9 @@ Glow = yes
 | `windows/MouseTrail.ico` | The program icon |
 | `windows/CreateIcon.ps1` | Script that draws the icon |
 | `windows/Settings.txt` | Example settings for Windows |
+| `windows/MouseSettings.txt` | Mouse settings for Windows |
 | `windows/Themes.txt` | Color themes for Windows |
+| `linux/mouse_settings.txt` | Mouse settings for Linux |
 | `linux/themes.txt` | Color themes for Linux |
 | `linux/mouse_trail.py` | The Linux program (Python 3 + GTK 3) |
 | `linux/settings.txt` | Default settings for Linux |

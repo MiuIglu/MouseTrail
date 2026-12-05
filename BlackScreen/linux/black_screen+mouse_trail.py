@@ -6,8 +6,7 @@
 import os
 import sys
 
-if os.environ.get("XDG_SESSION_TYPE") == "wayland" and "GDK_BACKEND" not in os.environ:
-    os.environ["GDK_BACKEND"] = "x11"
+os.environ.setdefault("GDK_BACKEND", "x11")  # X11, so MouseTrail can find this window
 
 try:
     import gi

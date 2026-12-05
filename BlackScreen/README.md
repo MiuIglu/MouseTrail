@@ -27,7 +27,7 @@ MouseTrail automatically shows the trail on *BlackScreen + MouseTrail*. You can 
 ## 🪟 Windows
 
 1. Go to [**Releases**](../../releases) and download `BlackScreen-Windows.zip`.
-2. Unzip it (right-click → **Extract All**). You get `BlackScreen.exe` and `BlackScreenPlusMouseTrail.exe`.
+2. Unzip it (right-click → **Extract All**). You get `BlackScreen.exe` and `BlackScreen+MouseTrail.exe`.
 3. Double-click the one you want — the screen goes black.
 4. Press **Esc** to close it.
 
@@ -40,7 +40,7 @@ No extra tools needed — the C# compiler is part of Windows (.NET Framework 4).
 ```powershell
 $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:winexe /optimize /win32icon:BlackScreen.ico /out:BlackScreen.exe BlackScreen.cs
-& $csc /nologo /target:winexe /optimize /win32icon:BlackScreen.ico /out:BlackScreenPlusMouseTrail.exe BlackScreenPlusMouseTrail.cs
+& $csc /nologo /target:winexe /optimize /win32icon:BlackScreen.ico /out:BlackScreen+MouseTrail.exe BlackScreen+MouseTrail.cs
 ```
 
 To redraw the icon: `powershell -ExecutionPolicy Bypass -File .\CreateIcon.ps1`
@@ -63,7 +63,7 @@ To redraw the icon: `powershell -ExecutionPolicy Bypass -File .\CreateIcon.ps1`
    ```bash
    cd ~/Downloads/BlackScreen
    python3 black_screen.py                    # completely black
-   python3 black_screen_plus_mouse_trail.py   # black, mouse visible (for MouseTrail)
+   python3 black_screen+mouse_trail.py        # black, mouse visible (for MouseTrail)
    ```
 
    Press **Esc** to close it.
@@ -77,10 +77,10 @@ To redraw the icon: `powershell -ExecutionPolicy Bypass -File .\CreateIcon.ps1`
 | File | Content |
 |---|---|
 | `windows/BlackScreen.cs` | BlackScreen for Windows (C#, Windows Forms) |
-| `windows/BlackScreenPlusMouseTrail.cs` | BlackScreen + MouseTrail for Windows |
+| `windows/BlackScreen+MouseTrail.cs` | BlackScreen + MouseTrail for Windows |
 | `windows/BlackScreen.ico` | The program icon |
 | `windows/CreateIcon.ps1` | Script that draws the icon |
 | `linux/black_screen.py` | BlackScreen for Linux (Python 3 + GTK 3) |
-| `linux/black_screen_plus_mouse_trail.py` | BlackScreen + MouseTrail for Linux |
+| `linux/black_screen+mouse_trail.py` | BlackScreen + MouseTrail for Linux |
 | `linux/black_screen.png` | The icon for Linux |
 | `linux/install.sh` | Adds both programs with their icon to the desktop and app menu |

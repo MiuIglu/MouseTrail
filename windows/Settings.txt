@@ -39,8 +39,5 @@ Glow = no
 # double-click = all lines disappear. (yes / no)
 HoldToDraw = yes
 
-# Color of the mouse cursor on the desktop. "Default" = normal Windows cursor.
-CursorColor = Blue 
-
-# Color of the outline around the mouse cursor
-CursorOutline = Black
+# Show the trail only on the desktop (yes) or everywhere, also over other programs (no)
+OnlyOnDesktop = yes

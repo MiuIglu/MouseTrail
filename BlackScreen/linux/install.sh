@@ -26,5 +26,5 @@ EOF
 }
 
 add black-screen "BlackScreen" "Completely black screen, mouse hidden - press Esc to close" black_screen.py
-add black-screen-mouse-trail "BlackScreen + MouseTrail" "Black screen with visible mouse, for MouseTrail - press Esc to close" black_screen_plus_mouse_trail.py
+add black-screen-mouse-trail "BlackScreen + MouseTrail" "Black screen with visible mouse, for MouseTrail - press Esc to close" black_screen+mouse_trail.py
 echo "BlackScreen installed. Start it from the app menu or the desktop icons."

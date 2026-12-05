@@ -1,5 +1,5 @@
 ﻿# ===== MouseTrail color themes =====
-# Pick a theme in Settings.txt, e.g.:  Theme = Ocean
+# Pick a theme in Settings.txt (Theme = Ocean) or in MouseSettings.txt (CursorColor = Ocean).
 # Each line: Name = colors in order (names like Red or codes like #FF8800).
 # You can change these themes or add your own lines.
 

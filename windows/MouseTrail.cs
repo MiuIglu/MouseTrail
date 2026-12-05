@@ -1,4 +1,4 @@
-// MouseTrail - a colorful mouse trail for the Windows desktop.
+﻿// MouseTrail - a colorful mouse trail for the Windows desktop.
 // The trail (and the optional colored cursor) only appears while the desktop is the active window.
 using System;
 using System.Collections.Generic;
@@ -26,11 +26,11 @@ static class Program
             if (!isNew) return;
             SetProcessDPIAware();
             // Whatever happens: always restore the normal cursor
-            AppDomain.CurrentDomain.ProcessExit += (s, e) => Cursors2.Restore();
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => Cursors2.Restore();
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => Cursors2.RestoreAll();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Cursors2.RestoreAll();
             Application.EnableVisualStyles();
             Application.Run(new TrailWindow());
-            Cursors2.Restore();
+            Cursors2.RestoreAll();
         }
     }
 }
@@ -46,8 +46,16 @@ class Settings
     public float SegmentLength = 3f;
     public int SampleInterval = 2;
     public List<Color> Colors = new List<Color>();
-    public Color? CursorColor = null;   // null = normal Windows cursor
-    public Color CursorOutline = Color.Black;
+    public List<Color> CursorColors = new List<Color>(); // empty = normal Windows cursor, 2+ = color changing (theme)
+    public double CursorColorSpeed = 1.0;
+    public List<Color> CursorOutlines = new List<Color> { Color.Black }; // 2+ = color changing (theme)
+    public int CursorSize = 32;
+    public string CursorImage = null;   // picture file next to the program, null = arrow
+    public bool CursorCenter = false;   // click point in the middle of the picture
+    public int MouseSpeed = 0;          // 0 = don't change, 1-20
+    public bool CursorOnlyOnDesktop = true;
+    public bool OnlyOnDesktop = true;
+    public bool CustomCursor { get { return CursorColors.Count > 0 || CursorImage != null || CursorSize != 32; } }
     public List<string> Errors = new List<string>();
 
     public const string Template =
@@ -92,16 +100,55 @@ Glow = yes
 # double-click = all lines disappear. (yes / no)
 HoldToDraw = yes
 
-# Color of the mouse cursor on the desktop. ""Default"" = normal Windows cursor.
+# Show the trail only on the desktop (yes) or everywhere, also over other programs (no)
+OnlyOnDesktop = yes
+";
+
+    public const string MouseTemplate =
+@"# ===== MouseTrail mouse settings =====
+# Change a value and save (Ctrl+S) - the program applies it immediately.
+# Lines starting with # are just comments.
+
+# Size of the mouse cursor in pixels (32 = normal, e.g. 16 to 128)
+CursorSize = 32
+
+# Color of the mouse cursor:
+#   - Default = normal Windows cursor
+#   - one color: a name like Blue or a code like #FF8800
+#   - a theme from Themes.txt: Rainbow, Dark, Ocean, Forest, Fire, Purple
+#     = the cursor keeps changing its color
 CursorColor = Default
 
-# Color of the outline around the mouse cursor
+# How fast the cursor changes its colors with a theme (0.2 = slow, 1 = normal, 3 = fast)
+CursorColorSpeed = 1
+
+# Color of the outline around the mouse cursor: one color or a theme from Themes.txt
+# (e.g. CursorOutline = Rainbow = the outline keeps changing its color)
 CursorOutline = Black
+
+# Your own cursor picture: put a picture (png, jpg, gif, bmp, ico) next to MouseTrail.exe
+# and write its name here, e.g.  CursorImage = cat.png   (empty = arrow).
+# Pictures with a transparent background (PNG) look best.
+CursorImage =
+
+# Where the click happens on your picture: TopLeft or Center
+CursorClickPoint = TopLeft
+
+# Mouse speed: 1 = very slow, 10 = normal, 20 = very fast. Default = don't change.
+MouseSpeed = Default
+
+# Change the cursor only on the desktop (yes) or everywhere (no)
+CursorOnlyOnDesktop = yes
 ";
+
+    public static string MousePath(string settingsPath)
+    {
+        return Path.Combine(Path.GetDirectoryName(settingsPath), "MouseSettings.txt");
+    }
 
     public const string ThemesTemplate =
 @"# ===== MouseTrail color themes =====
-# Pick a theme in Settings.txt, e.g.:  Theme = Ocean
+# Pick a theme in Settings.txt (Theme = Ocean) or in MouseSettings.txt (CursorColor = Ocean).
 # Each line: Name = colors in order (names like Red or codes like #FF8800).
 # You can change these themes or add your own lines.
 
@@ -150,7 +197,46 @@ Purple  = #3C1478, #6428B4, Purple, #B464FF, #D2A0FF, #F0D2FF, #B464FF
     {
         var st = new Settings();
         if (!File.Exists(path)) File.WriteAllText(path, Template, new UTF8Encoding(true));
-        string theme = null;
+        string mp = MousePath(path);
+        if (!File.Exists(mp)) File.WriteAllText(mp, MouseTemplate, new UTF8Encoding(true));
+        string theme = null, cursorTheme = null, outlineTheme = null;
+        ParseFile(path, st, ref theme, ref cursorTheme, ref outlineTheme);
+        ParseFile(mp, st, ref theme, ref cursorTheme, ref outlineTheme);
+        if (theme != null && theme.Length > 0 && !theme.Equals("custom", StringComparison.OrdinalIgnoreCase)
+            && !theme.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            var list = new List<Color>();
+            if (LookupTheme(path, theme, list, st)) st.Colors = list;
+            else st.Errors.Add("Unknown theme: " + theme + " (see Themes.txt)");
+        }
+        if (cursorTheme != null && !LookupTheme(path, cursorTheme, st.CursorColors, st))
+            st.Errors.Add("Unknown cursor color or theme: " + cursorTheme);
+        if (outlineTheme != null && !LookupTheme(path, outlineTheme, st.CursorOutlines, st))
+            st.Errors.Add("Unknown outline color or theme: " + outlineTheme);
+        if (st.Colors.Count == 0)
+            foreach (var n in new[] { "red", "orange", "yellow", "green", "blue", "purple" }) st.Colors.Add(Names[n]);
+        return st;
+    }
+
+    static bool LookupTheme(string settingsPath, string theme, List<Color> list, Settings st)
+    {
+        string tp = ThemesPath(settingsPath);
+        if (!File.Exists(tp)) File.WriteAllText(tp, ThemesTemplate, new UTF8Encoding(true));
+        foreach (var raw in File.ReadAllLines(tp))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("#")) continue;
+            int eq = line.IndexOf('=');
+            if (eq < 0 || !line.Substring(0, eq).Trim().Equals(theme.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            list.Clear();
+            ParseColors(line.Substring(eq + 1), list, st);
+            return true;
+        }
+        return false;
+    }
+
+    static void ParseFile(string path, Settings st, ref string theme, ref string cursorTheme, ref string outlineTheme)
+    {
         foreach (var raw in File.ReadAllLines(path))
         {
             string line = raw.Trim();
@@ -172,39 +258,42 @@ Purple  = #3C1478, #6428B4, Purple, #B464FF, #D2A0FF, #F0D2FF, #B464FF
                 case "theme": theme = val; break;
                 case "colors": ParseColors(val, st.Colors, st); break;
                 case "cursorcolor":
-                    if (low == "default" || low == "normal" || low.Length == 0) st.CursorColor = null;
-                    else { st.CursorColor = ParseColor(val); if (!st.CursorColor.HasValue) st.Errors.Add("Unknown cursor color: " + val); }
+                    st.CursorColors.Clear(); cursorTheme = null;
+                    if (!(low == "default" || low == "normal" || low.Length == 0))
+                    {
+                        var c = ParseColor(val);
+                        if (c.HasValue) st.CursorColors.Add(c.Value); else cursorTheme = val;
+                    }
                     break;
+                case "cursorcolorspeed": st.CursorColorSpeed = Number(val, st.CursorColorSpeed, 0, 20, st, key); break;
                 case "cursoroutline":
-                    { var c = ParseColor(val); if (c.HasValue) st.CursorOutline = c.Value; else st.Errors.Add("Unknown outline color: " + val); }
+                    {
+                        var c = ParseColor(val);
+                        st.CursorOutlines.Clear(); outlineTheme = null;
+                        if (c.HasValue) st.CursorOutlines.Add(c.Value); else outlineTheme = val;
+                    }
                     break;
+                case "cursorsize": st.CursorSize = (int)Math.Round(Number(val, st.CursorSize, 8, 256, st, key)); break;
+                case "cursorimage":
+                    if (val.Length == 0 || low == "none" || low == "default") st.CursorImage = null;
+                    else
+                    {
+                        string ip = Path.Combine(Path.GetDirectoryName(path), val.Trim('"'));
+                        if (File.Exists(ip)) st.CursorImage = ip; else st.Errors.Add("Cursor picture not found: " + val);
+                    }
+                    break;
+                case "cursorclickpoint": st.CursorCenter = low == "center" || low == "middle" || low == "mitte"; break;
+                case "mousespeed":
+                    if (low == "default" || low == "normal" || low.Length == 0) st.MouseSpeed = 0;
+                    else st.MouseSpeed = (int)Math.Round(Number(val, 10, 1, 20, st, key));
+                    break;
+                case "onlyondesktop": st.OnlyOnDesktop = !(low == "no" || low == "off" || low == "false" || low == "0"); break;
+                case "cursoronlyondesktop": st.CursorOnlyOnDesktop = !(low == "no" || low == "off" || low == "false" || low == "0"); break;
                 default:
-                    st.Errors.Add("Unknown setting: " + line.Substring(0, eq).Trim());
+                    st.Errors.Add("Unknown setting in " + Path.GetFileName(path) + ": " + line.Substring(0, eq).Trim());
                     break;
             }
         }
-        if (theme != null && theme.Length > 0 && !theme.Equals("custom", StringComparison.OrdinalIgnoreCase)
-            && !theme.Equals("none", StringComparison.OrdinalIgnoreCase))
-        {
-            string tp = ThemesPath(path);
-            if (!File.Exists(tp)) File.WriteAllText(tp, ThemesTemplate, new UTF8Encoding(true));
-            bool found = false;
-            foreach (var raw in File.ReadAllLines(tp))
-            {
-                string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#")) continue;
-                int eq = line.IndexOf('=');
-                if (eq < 0 || !line.Substring(0, eq).Trim().Equals(theme, StringComparison.OrdinalIgnoreCase)) continue;
-                st.Colors.Clear();
-                ParseColors(line.Substring(eq + 1), st.Colors, st);
-                found = true;
-                break;
-            }
-            if (!found) st.Errors.Add("Unknown theme: " + theme + " (see Themes.txt)");
-        }
-        if (st.Colors.Count == 0)
-            foreach (var n in new[] { "red", "orange", "yellow", "green", "blue", "purple" }) st.Colors.Add(Names[n]);
-        return st;
     }
 
     static void ParseColors(string val, List<Color> list, Settings st)
@@ -247,36 +336,117 @@ Purple  = #3C1478, #6428B4, Purple, #B464FF, #D2A0FF, #F0D2FF, #B464FF
 static class Cursors2
 {
     static bool changed = false;
+    static Settings cur;     // settings of the cursor that is shown
+    static long shown = -1;  // which color step is shown right now
+    const int Steps = 8; // in-between colors from one theme color to the next
 
-    public static void Apply(Color fill, Color outline)
+    static int origSpeed = -1;
+
+    // Mouse speed 1-20 (0 = leave it). Not saved permanently - the old speed comes back when MouseTrail closes.
+    public static void SetSpeed(int speed)
     {
-        int s = GetSystemMetrics(13); // SM_CXCURSOR
-        if (s < 32) s = 32;
+        if (origSpeed < 0)
+        {
+            int cur = 10;
+            if (!SystemParametersInfo(0x70, 0, ref cur, 0)) return; // SPI_GETMOUSESPEED
+            origSpeed = cur;
+        }
+        SystemParametersInfo(0x71, 0, (IntPtr)(speed > 0 ? speed : origSpeed), 0); // SPI_SETMOUSESPEED
+    }
+
+    public static void RestoreAll()
+    {
+        Restore();
+        if (origSpeed > 0) SystemParametersInfo(0x71, 0, (IntPtr)origSpeed, 0);
+    }
+
+    public static void Apply(Settings st)
+    {
+        cur = st;
+        shown = -1;
+    }
+
+    // Shows the right colors for the time t (seconds); only changes the cursor when a color changes
+    public static void Update(double t, double speed)
+    {
+        if (cur == null) return;
+        long step = (long)(t * speed * 1.5 * Steps);
+        bool pic = cur.CursorImage != null;
+        int nf = pic || cur.CursorColors.Count <= 1 ? 1 : cur.CursorColors.Count * Steps;
+        int no = pic || cur.CursorOutlines.Count <= 1 ? 1 : cur.CursorOutlines.Count * Steps;
+        long key = (step % nf) * 100000 + step % no;
+        if (key == shown) return;
+        IntPtr c = Build(cur, Mix(cur.CursorColors, step % nf, Color.White), Mix(cur.CursorOutlines, step % no, Color.Black));
+        if (c != IntPtr.Zero && SetSystemCursor(c, 32512)) changed = true; // OCR_NORMAL - Windows takes over the handle
+        shown = key;
+    }
+
+    // Color number i of the smooth way round through the colors (Steps in-between colors each)
+    static Color Mix(List<Color> cs, long i, Color def)
+    {
+        if (cs.Count == 0) return def;
+        if (cs.Count == 1) return cs[0];
+        Color a = cs[(int)(i / Steps) % cs.Count], b = cs[(int)(i / Steps + 1) % cs.Count];
+        float k = (i % Steps) / (float)Steps;
+        return Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k));
+    }
+
+    static void Free()
+    {
+        cur = null;
+        shown = -1;
+    }
+
+    static IntPtr Build(Settings st, Color fill, Color outline)
+    {
+        int s = st.CursorSize;
         float k = s / 32f;
+        float hx = 1.5f * k, hy = 1.5f * k;
         using (var bmp = new Bitmap(s, s, PixelFormat.Format32bppArgb))
         {
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.Clear(Color.Transparent);
-                var p = new[] { P(1.5f,1.5f,k), P(1.5f,21,k), P(6.5f,16.5f,k), P(9.5f,23.5f,k), P(12.5f,22,k), P(9.5f,15.5f,k), P(15.5f,15.5f,k) };
-                using (var b = new SolidBrush(fill)) g.FillPolygon(b, p);
-                using (var pen = new Pen(outline, 1.4f * k) { LineJoin = LineJoin.Round }) g.DrawPolygon(pen, p);
+                Image pic = null;
+                if (st.CursorImage != null)
+                {
+                    try { pic = Image.FromStream(new MemoryStream(File.ReadAllBytes(st.CursorImage))); }
+                    catch (Exception) { pic = null; }
+                }
+                if (pic != null)
+                {
+                    // Fit the picture into the cursor square, keeping its shape
+                    float f = Math.Min((float)s / pic.Width, (float)s / pic.Height);
+                    float w = pic.Width * f, h = pic.Height * f;
+                    float x = st.CursorCenter ? (s - w) / 2 : 0, y = st.CursorCenter ? (s - h) / 2 : 0;
+                    g.DrawImage(pic, x, y, w, h);
+                    pic.Dispose();
+                    if (st.CursorCenter) { hx = s / 2f; hy = s / 2f; } else { hx = 0; hy = 0; }
+                }
+                else
+                {
+                    var p = new[] { P(1.5f,1.5f,k), P(1.5f,21,k), P(6.5f,16.5f,k), P(9.5f,23.5f,k), P(12.5f,22,k), P(9.5f,15.5f,k), P(15.5f,15.5f,k) };
+                    using (var b = new SolidBrush(fill)) g.FillPolygon(b, p);
+                    using (var pen = new Pen(outline, 1.4f * k) { LineJoin = LineJoin.Round }) g.DrawPolygon(pen, p);
+                }
             }
             IntPtr hIcon = bmp.GetHicon();
             ICONINFO ii;
             GetIconInfo(hIcon, out ii);
             ii.fIcon = false;
-            ii.xHotspot = (int)(1.5f * k);
-            ii.yHotspot = (int)(1.5f * k);
+            ii.xHotspot = (int)hx;
+            ii.yHotspot = (int)hy;
             IntPtr cur = CreateIconIndirect(ref ii);
             DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask); DestroyIcon(hIcon);
-            if (cur != IntPtr.Zero && SetSystemCursor(cur, 32512)) changed = true; // OCR_NORMAL
+            return cur;
         }
     }
 
     public static void Restore()
     {
+        Free();
         if (!changed) return;
         SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); // SPI_SETCURSORS: reload the Windows cursors
         changed = false;
@@ -290,8 +460,10 @@ static class Cursors2
     [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr h, out ICONINFO ii);
     [DllImport("user32.dll")] static extern IntPtr CreateIconIndirect(ref ICONINFO ii);
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr CopyIcon(IntPtr h);
     [DllImport("user32.dll")] static extern bool SetSystemCursor(IntPtr h, uint id);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint d);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
 }
 
@@ -322,7 +494,8 @@ class TrailWindow : Form
     readonly NotifyIcon tray = new NotifyIcon();
     readonly string settingsPath = Path.Combine(Application.StartupPath, "Settings.txt");
     Settings settings;
-    DateTime settingsTime, themesTime;
+    DateTime settingsTime, themesTime, mouseTime;
+    string MouseFile { get { return Settings.MousePath(settingsPath); } }
     string ThemesFile { get { return Settings.ThemesPath(settingsPath); } }
     double lastCheck, lastRaise;
     bool enabled = true;
@@ -346,6 +519,7 @@ class TrailWindow : Form
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open settings", null, (s, e) => OpenSettings());
+        menu.Items.Add("Open mouse settings", null, (s, e) => Process.Start("notepad.exe", "\"" + MouseFile + "\""));
         menu.Items.Add("Open themes", null, (s, e) => Process.Start("notepad.exe", "\"" + ThemesFile + "\""));
         var on = new ToolStripMenuItem("Trail enabled") { Checked = true, CheckOnClick = true };
         on.CheckedChanged += (s, e) => enabled = on.Checked;
@@ -373,10 +547,12 @@ class TrailWindow : Form
             settings = Settings.Load(settingsPath);
             settingsTime = File.GetLastWriteTime(settingsPath);
             themesTime = File.GetLastWriteTime(ThemesFile);
+            mouseTime = File.GetLastWriteTime(MouseFile);
             cursorColored = false; // redraw the cursor with the new colors
             if (!settings.HoldToDraw) ClearStrokes();
             RedrawStrokes();       // kept lines in the new colors/width
             Cursors2.Restore();
+            Cursors2.SetSpeed(settings.MouseSpeed);
             if (notify)
             {
                 if (settings.Errors.Count > 0) tray.ShowBalloonTip(4000, "MouseTrail - problem in settings", string.Join("\n", settings.Errors), ToolTipIcon.Warning);
@@ -412,7 +588,7 @@ class TrailWindow : Form
     {
         timer.Stop();
         running = false;
-        Cursors2.Restore();
+        Cursors2.RestoreAll();
         tray.Visible = false;
         tray.Dispose();
         FreeBuffer();
@@ -527,17 +703,20 @@ class TrailWindow : Form
             try
             {
                 if (!File.Exists(settingsPath) || File.GetLastWriteTime(settingsPath) != settingsTime
-                    || File.GetLastWriteTime(ThemesFile) != themesTime) LoadSettings(true);
+                    || File.GetLastWriteTime(ThemesFile) != themesTime
+                    || File.GetLastWriteTime(MouseFile) != mouseTime) LoadSettings(true);
             }
             catch (IOException) { }
         }
 
-        bool desktop = enabled && DesktopIsActive();
+        bool onDesktop = enabled && DesktopIsActive();
+        bool desktop = settings.OnlyOnDesktop ? onDesktop : enabled; // "desktop" = the trail is shown now
 
-        // Color the cursor while the desktop is active
-        bool wantColor = desktop && settings.CursorColor.HasValue;
-        if (wantColor && !cursorColored) { Cursors2.Apply(settings.CursorColor.Value, settings.CursorOutline); cursorColored = true; }
+        // Color the cursor while the desktop is active (or everywhere)
+        bool wantColor = (settings.CursorOnlyOnDesktop ? onDesktop : enabled) && settings.CustomCursor;
+        if (wantColor && !cursorColored) { Cursors2.Apply(settings); cursorColored = true; }
         else if (!wantColor && cursorColored) { Cursors2.Restore(); cursorColored = false; }
+        if (cursorColored) Cursors2.Update(clock.Elapsed.TotalSeconds, settings.CursorColorSpeed);
 
         sampling = desktop;
 
