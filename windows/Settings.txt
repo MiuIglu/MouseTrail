@@ -33,7 +33,7 @@ SegmentLength = 1
 SampleInterval = 2
 
 # Should the trail glow? (yes / no)
-Glow = no
+Glow = yes
 
 # Draw lines that stay: hold the left mouse button and move = the line stays,
 # double-click = all lines disappear. (yes / no)

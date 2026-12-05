@@ -61,7 +61,7 @@ Speed = 1
 
 # Length of the small pieces the trail is drawn from (in pixels).
 # Smaller = smoother trail (e.g. 2), bigger = more 'edgy' (e.g. 15)
-SegmentLength = 3
+SegmentLength = 1
 
 # How often the mouse position is read (in milliseconds).
 # Smaller = rounder curves when you move fast (e.g. 1), bigger = more 'edgy' (e.g. 15)
@@ -208,7 +208,7 @@ class Settings:
         self.speed = 1.0
         self.glow = True
         self.hold_to_draw = True
-        self.segment_length = 3.0
+        self.segment_length = 1.0
         self.sample_interval = 2
         self.only_desktop = True
         self.colors = []
@@ -720,6 +720,9 @@ class TrailWindow(Gtk.Window):
             steps = max(1, min(300, int(-(-dist // st.segment_length))))
             piece_len = dist / steps
             x0, y0 = p1[0], p1[1]
+            # The glow is soft, so it is drawn from longer pieces (much faster with a small SegmentLength)
+            glow_every = max(1, int(st.width * 0.5 / max(0.1, piece_len)))
+            gx, gy = x0, y0
             for s in range(1, steps + 1):
                 u = s / steps
                 x1 = spline(p0[0], p1[0], p2[0], p3[0], u)
@@ -732,14 +735,16 @@ class TrailWindow(Gtk.Window):
                     continue
                 r, g, b = self.color_at(d / 50.0 * st.speed)
                 width = max(1.0, st.width * (0.15 + 0.85 * f))
-                if st.glow:
+                if st.glow and (s % glow_every == 0 or s == steps):
                     # less glow per piece when pieces are short, so overlapping caps don't get too bright
-                    glow_alpha = 0.27 * f * min(1.0, 0.25 + piece_len / (width * 2.2))
+                    glow_len = ((x1 - gx) ** 2 + (y1 - gy) ** 2) ** 0.5
+                    glow_alpha = 0.27 * f * min(1.0, 0.25 + glow_len / (width * 2.2))
                     cr.set_source_rgba(r, g, b, glow_alpha)
                     cr.set_line_width(width * 2.2)
-                    cr.move_to(x0, y0)
+                    cr.move_to(gx, gy)
                     cr.line_to(x1, y1)
                     cr.stroke()
+                    gx, gy = x1, y1
                 cr.set_source_rgba(r, g, b, 0.9 * f)
                 cr.set_line_width(width)
                 cr.move_to(x0, y0)

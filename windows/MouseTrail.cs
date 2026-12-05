@@ -43,7 +43,7 @@ class Settings
     public double Speed = 1.0;
     public bool Glow = true;
     public bool HoldToDraw = true;
-    public float SegmentLength = 3f;
+    public float SegmentLength = 1f;
     public int SampleInterval = 2;
     public List<Color> Colors = new List<Color>();
     public List<Color> CursorColors = new List<Color>(); // empty = normal Windows cursor, 2+ = color changing (theme)
@@ -87,7 +87,7 @@ Speed = 1
 
 # Length of the small pieces the trail is drawn from (in pixels).
 # Smaller = smoother trail (e.g. 2), bigger = more 'edgy' (e.g. 15)
-SegmentLength = 3
+SegmentLength = 1
 
 # How often the mouse position is read (in milliseconds).
 # Smaller = rounder curves when you move fast (e.g. 1), bigger = more 'edgy' (e.g. 15)
@@ -807,6 +807,9 @@ class TrailWindow : Form
         int steps = Math.Max(1, Math.Min(300, (int)Math.Ceiling(dist / settings.SegmentLength)));
         float pieceLen = (float)(dist / steps);
         float px = p1.X, py = p1.Y;
+        // The glow is soft, so it is drawn from longer pieces (much faster with a small SegmentLength)
+        int glowEvery = Math.Max(1, (int)(settings.Width * 0.5f / Math.Max(0.1f, pieceLen)));
+        float gx = px, gy = py;
         for (int s = 1; s <= steps; s++)
         {
             float u = (float)s / steps;
@@ -819,13 +822,15 @@ class TrailWindow : Form
             {
                 Color color = ColorAt(d / 50.0 * settings.Speed);
                 float width = Math.Max(1f, settings.Width * (0.15f + 0.85f * f));
-                if (settings.Glow)
+                if (settings.Glow && (s % glowEvery == 0 || s == steps))
                 {
                     // less glow per piece when pieces are short, so overlapping caps don't get too bright
-                    float glowAlpha = 70 * f * Math.Min(1f, 0.25f + pieceLen / (width * 2.2f));
+                    float glowLen = (float)Math.Sqrt((x - gx) * (x - gx) + (y - gy) * (y - gy));
+                    float glowAlpha = 70 * f * Math.Min(1f, 0.25f + glowLen / (width * 2.2f));
                     glow.Color = Color.FromArgb((int)glowAlpha, color);
                     glow.Width = width * 2.2f;
-                    gr.DrawLine(glow, px, py, x, y);
+                    gr.DrawLine(glow, gx, gy, x, y);
+                    gx = x; gy = y;
                 }
                 pen.Color = Color.FromArgb((int)(230 * f), color);
                 pen.Width = width;

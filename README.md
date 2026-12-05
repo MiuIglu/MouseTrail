@@ -113,7 +113,7 @@ On the first start, the program creates a settings file next to the program — 
 | `Theme` | Ready-made color theme from the themes file: `Rainbow`, `Dark`, `Ocean`, `Forest`, `Fire`, `Purple` — or `Custom` to use `Colors` | `Theme = Ocean` |
 | `Colors` | Your own trail colors (when `Theme = Custom`), in this order, separated by commas | `Colors = Red, Orange, Yellow, Green, Blue, Purple` |
 | `Speed` | How fast the colors change along the trail | `Speed = 1` |
-| `SegmentLength` | Length of the small pieces the trail is drawn from — smaller = smoother | `SegmentLength = 3` |
+| `SegmentLength` | Length of the small pieces the trail is drawn from — smaller = smoother | `SegmentLength = 1` |
 | `SampleInterval` | How often the mouse position is read, in milliseconds — smaller = rounder curves when you move fast | `SampleInterval = 2` |
 | `Glow` | Glow effect around the trail (`yes` / `no`) | `Glow = yes` |
 | `HoldToDraw` | Drawing mode: hold the left mouse button and move — the line stays; double-click removes all lines (`yes` / `no`) | `HoldToDraw = yes` |
